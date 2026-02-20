@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fabric Consumption Calculator</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .main-card {
+            background: var(--card);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.7);
+            padding: 20px;
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            height: fit-content;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        h1 { margin-top: 0; font-size: 1.5rem; color: var(--primary); border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        h2 { font-size: 1.1rem; margin-bottom: 15px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+        }
+        input:focus { border-color: var(--primary); outline: none; }
+
+        .results-panel {
+            margin-top: 25px;
+            padding: 20px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .unit-hint { font-size: 0.75rem; color: #64748b; margin-top: 4px; }
+
+        .total-box {
+            margin-top: 20px;
+            text-align: center;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        .total-val { font-size: 3.5rem; font-weight: 800; display: block; }
+        .total-label { font-size: 1rem; opacity: 0.9; }
+
+        .shortage-detail { font-size: 0.85rem; color: #475569; font-style: italic; }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+            .grid-form { grid-template-columns: 1fr; }
+            .total-val { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="main-card">
+        <h1>Fabric Calculator - 60" Digital Print</h1>
+        
+        <div class="grid-form">
+            <div class="input-group">
+                <label>Quantity (Pieces)</label>
+                <input type="number" id="qty" value="200">
+            </div>
+            <div class="input-group">
+                <label>Shortage/Shrinkage %</label>
+                <input type="number" id="shortage" value="7">
+            </div>
+            <div class="input-group" style="grid-column: span 2;">
+                <label>Program Type</label>
+                <select id="progType">
+                    <option value="FBS_DUPATTA">FBS + Dupatta</option>
+                    <option value="FBS_ONLY">FBS Only</option>
+                    <option value="DUPATTA_ONLY">Dupatta Only</option>
+                    <option value="TOP_BOTTOM">Top + Bottom (FBS Small + Dupatta Calc)</option>
+                </select>
+            </div>
+
+            <div id="fbs-inputs" class="input-group" style="grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label>Front/Back Finish</label>
+                    <input type="text" id="fbFinish" placeholder="e.g. 48 or 1.25">
+                    <div class="unit-hint" id="fbHint">Interpretation: --</div>
+                </div>
+                <div>
+                    <label>Sleeves Finish</label>
+                    <input type="text" id="sleeveFinish" placeholder="Default 50cm">
+                    <div class="unit-hint" id="sleeveHint">Interpretation: --</div>
+                </div>
+            </div>
+
+            <div id="dupatta-inputs" class="input-group" style="grid-column: span 2;">
+                <label id="dupattaLabel">Dupatta/Bottom Finish</label>
+                <input type="text" id="dupattaFinish" placeholder="e.g. 2.5 or 250">
+                <div class="unit-hint" id="dupattaHint">Interpretation: --</div>
+            </div>
+        </div>
+
+        <div class="results-panel">
+            <h2>Live Results</h2>
+            <div class="result-row">
+                <span>Shortage Used:</span>
+                <span id="resShortage">7%</span>
+            </div>
+            
+            <div id="resFBSSection">
+                <div class="result-row" style="font-weight: bold; border-top: 1px solid #ddd; pt-10;">
+                    <span>FBS Total:</span>
+                    <span id="resFBSTotal">0.0m</span>
+                </div>
+                <div class="result-row" style="font-size: 0.9rem; color: #666;">
+                    <span>Per Piece:</span>
+                    <span id="resFBSPerPc">0.0m/pc</span>
+                </div>
+                <div class="shortage-detail" id="fbShortageDetail"></div>
+                <div class="shortage-detail" id="sleeveShortageDetail"></div>
+            </div>
+
+            <div id="resDupattaSection" style="margin-top: 15px;">
+                <div class="result-row" style="font-weight: bold; border-top: 1px solid #ddd; pt-10;">
+                    <span id="resDupLabel">Dupatta Total:</span>
+                    <span id="resDupTotal">0.0m</span>
+                </div>
+                <div class="result-row" style="font-size: 0.9rem; color: #666;">
+                    <span>Per Piece:</span>
+                    <span id="resDupPerPc">0.0m/pc</span>
+                </div>
+            </div>
+
+            <div class="total-box">
+                <span class="total-label">TOTAL FABRIC REQUIRED</span>
+                <span class="total-val" id="grandTotal">0.0m</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h3>Reference</h3>
+        <p><strong>Usual Shrinkage:</strong></p>
+        <ul style="padding-left: 20px; font-size: 0.9rem; line-height: 1.6;">
+            <li>Russian: 7%</li>
+            <li>Linen: 5%</li>
+            <li>Lenzing: 7%</li>
+            <li>Crep: 7%</li>
+            <li>Cotton: 3%</li>
+            <li>Other: 7%</li>
+        </ul>
+        <hr>
+        <p style="font-size: 0.8rem; color: #666;">
+            <strong>Auto-Units:</strong><br>
+            1.25 → Meters<br>
+            48 → Inches<br>
+            115 → Centimeters
+        </p>
+    </div>
+</div>
+
+<script>
+    const inputs = ['qty', 'shortage', 'progType', 'fbFinish', 'sleeveFinish', 'dupattaFinish'];
+    
+    function parseLength(val) {
+        if (!val || isNaN(val)) return 0;
+        let n = parseFloat(val);
+        // Logic:
+        // Decimal (e.g. 1.25) -> Meters
+        // 2-digit (e.g. 48) -> Inches -> Meters
+        // 3-digit (e.g. 115) -> CM -> Meters
+        if (!Number.isInteger(n)) return n; // It's a decimal, assume meters
+        if (n >= 10 && n <= 99) return n / 39.37; // Inches to Meters
+        if (n >= 100) return n / 100; // CM to Meters
+        return n; // Fallback
+    }
+
+    function formatUnitHint(val) {
+        if (!val) return "--";
+        let n = parseFloat(val);
+        if (!Number.isInteger(n)) return `${n}m`;
+        if (n >= 10 && n <= 99) return `${n}" → ${(n / 39.37).toFixed(2)}m`;
+        if (n >= 100) return `${n}cm → ${(n / 100).toFixed(2)}m`;
+        return `${n}m`;
+    }
+
+    function calculate() {
+        const qty = parseFloat(document.getElementById('qty').value) || 0;
+        const shortage = parseFloat(document.getElementById('shortage').value) || 0;
+        const type = document.getElementById('progType').value;
+        
+        const fbRaw = document.getElementById('fbFinish').value;
+        const sleeveRaw = document.getElementById('sleeveFinish').value || "50"; // Default 50cm
+        const dupRaw = document.getElementById('dupattaFinish').value;
+
+        // Update UI Hints
+        document.getElementById('fbHint').innerText = `Interpretation: ${formatUnitHint(fbRaw)}`;
+        document.getElementById('sleeveHint').innerText = `Interpretation: ${formatUnitHint(sleeveRaw)}`;
+        document.getElementById('dupattaHint').innerText = `Interpretation: ${formatUnitHint(dupRaw)}`;
+        document.getElementById('resShortage').innerText = shortage + "%";
+
+        let totalMeters = 0;
+
+        // 1. FBS CALCULATION
+        if (type.includes('FBS') || type === 'TOP_BOTTOM') {
+            document.getElementById('resFBSSection').style.display = 'block';
+            let fbM = parseLength(fbRaw);
+            let sleeveM = parseLength(sleeveRaw);
+
+            let fbWithShort = fbM * (1 + shortage/100);
+            let sleeveWithShort = sleeveM * (1 + shortage/100);
+
+            // Repeat calculation: (3 heights of FB) + (2 heights of Sleeves)
+            // One repeat produces 3 complete garments
+            let repeatMeters = (fbWithShort * 3) + (sleeveWithShort * 2);
+            let perPcFBS = repeatMeters / 3;
+            let totalFBS = perPcFBS * qty;
+
+            document.getElementById('resFBSTotal').innerText = totalFBS.toFixed(1) + "m";
+            document.getElementById('resFBSPerPc').innerText = perPcFBS.toFixed(2) + "m/pc";
+            
+            // Shortage details in inches for the user
+            let fbIn = fbM * 39.37;
+            let fbInShort = fbIn * (1 + shortage/100);
+            document.getElementById('fbShortageDetail').innerText = `FB: ${fbIn.toFixed(1)}" → ${fbInShort.toFixed(2)}" (+${(fbInShort-fbIn).toFixed(2)}")`;
+            
+            let slCm = sleeveM * 100;
+            let slCmShort = slCm * (1 + shortage/100);
+            document.getElementById('sleeveShortageDetail').innerText = `Sleeve: ${slCm.toFixed(1)}cm → ${slCmShort.toFixed(1)}cm (+${(slCmShort-slCm).toFixed(1)}cm)`;
+            
+            totalMeters += totalFBS;
+        } else {
+            document.getElementById('resFBSSection').style.display = 'none';
+        }
+
+        // 2. DUPATTA / BOTTOM CALCULATION
+        if (type.includes('DUPATTA') || type === 'TOP_BOTTOM') {
+            document.getElementById('resDupattaSection').style.display = 'block';
+            document.getElementById('dupatta-inputs').style.display = 'block';
+            
+            let dupLabel = (type === 'TOP_BOTTOM') ? "Bottom" : "Dupatta";
+            document.getElementById('dupattaLabel').innerText = dupLabel + " Finish";
+            document.getElementById('resDupLabel').innerText = dupLabel + " Total:";
+
+            let dupM = parseLength(dupRaw);
+            let dupWithShort = dupM * (1 + shortage/100);
+            
+            // Layout: 2 side-by-side per width
+            let perPcDup = dupWithShort / 2;
+            let totalDup = perPcDup * qty;
+
+            document.getElementById('resDupTotal').innerText = totalDup.toFixed(1) + "m";
+            document.getElementById('resDupPerPc').innerText = perPcDup.toFixed(2) + "m/pc";
+            
+            totalMeters += totalDup;
+        } else {
+            document.getElementById('resDupattaSection').style.display = 'none';
+            document.getElementById('dupatta-inputs').style.display = 'none';
+        }
+
+        document.getElementById('grandTotal').innerText = totalMeters.toFixed(1) + "m";
+    }
+
+    // Attach listeners
+    inputs.forEach(id => {
+        document.getElementById(id).addEventListener('input', calculate);
+    });
+
+    // Run once on load
+    calculate();
+</script>
+
+</body>
+</html>
